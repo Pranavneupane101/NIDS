@@ -4,8 +4,6 @@ __pycache__/
 .ipynb_checkpoints/
 data/*
 !data/.gitkeep
-models/*.joblib
-models/*.pkl
-models/*.png
+models/candidate/
 results/
 *.pcap

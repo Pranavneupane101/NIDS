@@ -1,0 +1,8 @@
+{
+  "k": 1,
+  "components": 8,
+  "test_accuracy": 0.9977,
+  "test_macro_f1": 0.9977,
+  "train_rows": 221685,
+  "test_rows": 95008
+}

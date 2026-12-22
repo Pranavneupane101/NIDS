@@ -1,79 +1,81 @@
 # Network Intrusion Detection System (ML)
 
-Detects DoS and DDoS traffic in a Mininet SDN testbed. A KNN model is trained on CICIDS2017 flow features, and live traffic is turned into the same features with NTLFlowLyzer and classified as Benign, DoS or DDoS.
+Detects DoS and DDoS traffic in a Mininet testbed. A PCA + KNN model is trained on CICIDS2017 plus labelled Mininet traffic, then classifies flows captured live from the network.
 
 ![Dashboard](docs/dashboard_preview.png)
 
-## Project layout
+## Flow
 
 ```
-preprocessing.py     CICIDS2017 -> 12 features, balancing, MinMax scaling
-model.py             KNN training (k picked by 5-fold CV), evaluation, export
-detector.py          Mininet topology, hping3 attacks, capture, feature extraction, prediction
-dashboard.py         Streamlit + Plotly live dashboard
-notebooks/           original Colab notebooks (preprocessing.ipynb, model.ipynb)
-models/              trained model and scaler (not committed, see below)
-data/                dataset and preprocessed CSV (not committed)
-sample_predictions.jsonl   example output for previewing the dashboard
+preprocessing.py  ->  pca.py  ->  model.py                      ->  detector.py          ->  dashboard.py
+clean, balance,       12 features  70/30 split, KNN with            Mininet traffic,         live view
+scale                 -> 8 comps   5-fold CV, saved only if         capture, features,
+                                   macro F1 >= 0.95                 scale -> PCA -> KNN
 ```
 
-## Pipeline
+| Path | Purpose |
+|---|---|
+| `features.py` | The 12 features and unit conversion, shared by training and detection |
+| `run_pipeline.py` | Runs all training stages; a rejected model never replaces the working one |
+| `detector.py` | Mininet detector (polished version of the original `test999.py`) |
+| `models/` | Trained scaler, PCA and KNN |
+| `testbed_data/train/` | Labelled flows from four Mininet sessions |
+| `reports/` | Metrics and confusion matrix |
+| `notebooks/` | Original Colab notebooks |
 
-1. Load Benign (Monday), DoS (Wednesday) and DDoS (Friday) flows from CICIDS2017. Drop benign rows from the attack days and the 11 Heartbleed rows.
-2. Keep 12 features chosen by random-forest importance (>= 0.01) after removing features correlated above 0.85. Rename them to NTLFlowLyzer names so the training and live columns match.
-3. Merge DoS Hulk, GoldenEye, slowloris and Slowhttptest into one DoS class.
-4. Undersample each class to 100,000 rows (SMOTE fills any class that is smaller) and scale with MinMaxScaler.
-5. Train KNN. In the notebook run, cross-validation picked k = 1, with about 99.8% accuracy on a 30% hold-out set.
+## Results
 
-Features: `bwd_payload_bytes_mean, payload_bytes_variance, fwd_packets_IAT_std, fwd_payload_bytes_mean, fwd_payload_bytes_max, bwd_total_header_bytes, fwd_total_header_bytes, bwd_packets_rate, packets_rate, bwd_init_win_bytes, fwd_packets_IAT_mean, fwd_init_win_bytes`
+| Test | Result |
+|---|---|
+| Held-out 30% split (95,008 flows) | macro F1 0.9977 |
+| Live Mininet, TCP window 29200 (not in training) | 2,788 of 2,788 flows correct |
+| Live Mininet, TCP window 5840 (not in training) | 2,787 of 2,788 flows correct |
+| Live Mininet, default attack | 2,288 of 2,288 flows correct |
 
-## Setup
+The live tests use one attack type (hping3 SYN flood) and one kind of normal traffic (web requests), so they do not show how the model handles other attacks or busy real networks. They were run with `--switch bridge`; the Open vSwitch + POX mode uses the same detection code but was not tested in that run.
+
+## Install
 
 ```bash
+sudo apt install mininet openvswitch-switch tcpdump tshark hping3 curl bridge-utils
 pip install -r requirements.txt
+pip install git+https://github.com/ahlashkari/NTLFlowLyzer
 ```
 
-Get the dataset (needs a Kaggle API token):
+`detector.py` runs as root, so these packages must be visible to root's Python.
+
+## Detect
+
+The trained model is included, so this works without retraining:
 
 ```bash
-kaggle datasets download -d dhoogla/cicids2017
-unzip cicids2017.zip -d data/cicids2017
+sudo python3 detector.py                    # Open vSwitch, POX controller on 127.0.0.1:6633
+sudo python3 detector.py --switch bridge    # no controller needed
+streamlit run dashboard.py                  # in another terminal
 ```
+
+Add `--evaluate` to score the run against the attacks that were launched. Feature extraction is slow (minutes for all ports); `--interfaces s1-eth1 s2-eth1` covers both attack targets and is much faster.
+
+Preview the dashboard only: `streamlit run dashboard.py -- --results sample_predictions.jsonl`
 
 ## Train
 
 ```bash
-python preprocessing.py --dataset-dir data/cicids2017   # writes models/min_max_scaler_v2.pkl
-python model.py                                         # writes models/knn_model_v7y.joblib
+kaggle datasets download -d dhoogla/cicids2017
+unzip cicids2017.zip -d data/cicids2017
+python run_pipeline.py
 ```
 
-The trained KNN file is around 100 MB, which is over GitHub's file limit, so it is not committed. Either train it with the commands above or copy your existing `knn_model_v7y.joblib` and `min_max_scaler_v2.pkl` into `models/`.
+Record more labelled traffic for training: `sudo python3 detector.py --switch bridge --collect testbed_data/train/s5.csv --window 2048`
 
-## Run detection
+## Design notes
 
-```bash
-# terminal 1: POX controller on 127.0.0.1:6633
-# terminal 2: detector (needs root for Mininet and tcpdump)
-sudo python3 detector.py
+- **Units.** CICIDS2017 stores packet gaps in microseconds, NTLFlowLyzer in seconds. `features.py` converts live values.
+- **Why Mininet data is needed.** Trained on CICIDS2017 alone, the model scored about 99.6% on the dataset but labelled every live SYN flood flow Benign, because the dataset's DoS traffic is mostly HTTP floods.
+- **TCP window.** The attacker chooses it, so it is randomised for the Mininet attack flows during training. Without this the model memorised the window value and missed attacks using another one.
+- **DoS or DDoS.** The model decides whether a flow is an attack. One SYN flood flow looks the same in both cases, so the final name depends on how many sources attack the same target (`--ddos-sources`, default 3). `model_class` in the output keeps the raw model answer.
+- **Stage order.** The scaler and PCA are fitted before the split, so the held-out score is slightly optimistic. The live tests do not have this issue.
 
-# terminal 3: dashboard
-streamlit run dashboard.py
-```
+## Data licence
 
-The model predicts the class names directly. If you use an older model trained on numeric labels, add `--labels "0=Benign,1=DoS,2=DDoS"`.
-
-Preview the dashboard without Mininet:
-
-```bash
-streamlit run dashboard.py -- --results sample_predictions.jsonl
-```
-
-Useful options: `--capture-seconds`, `--packets`, `--interval-us`, `--merge` (per-second CSV summaries), `--cli` (open the Mininet CLI before shutdown). Run `python3 detector.py --help` for all options.
-
-## Topology
-
-`s1` connects h1 and h2, `s2` connects h3 to h7, and the two switches are linked. DoS: h2 attacks h1. DDoS: h4 to h7 attack h3. All traffic targets TCP port 8123.
-
-## Notes
-
-The scaler is fit after balancing, and SMOTE runs before the train/test split, so the hold-out accuracy is optimistic. For a stricter evaluation, split first and fit the sampler and scaler on the training part only.
+CICIDS2017 (Kaggle `dhoogla/cicids2017`) is CC BY-NC-SA 4.0. The KNN file stores transformed training rows, so treat `models/` as non-commercial.
