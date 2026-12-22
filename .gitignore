@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+data/*
+!data/.gitkeep
+models/*.joblib
+models/*.pkl
+models/*.png
+results/
+*.pcap

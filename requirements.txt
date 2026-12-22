@@ -1,0 +1,11 @@
+pandas>=2.0
+numpy
+pyarrow
+scikit-learn
+imbalanced-learn
+joblib
+matplotlib
+streamlit>=1.37
+plotly>=5.20
+# System tools (install with apt): mininet, openvswitch-switch, tcpdump, tshark, hping3
+# Feature extraction: NTLFlowLyzer (https://github.com/ahlashkari/NTLFlowLyzer)
