@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite the paper below."
+title: "NIDS: Network Intrusion Detection System using Machine Learning"
+type: software
+repository-code: "https://github.com/Pranavneupane101/NIDS"
+authors:
+  - family-names: Mainali
+    given-names: Shyama
+  - family-names: Neupane
+    given-names: Pranav
+preferred-citation:
+  type: article
+  title: "Network Intrusion Detection System using Machine Learning"
+  journal: "International Journal on Engineering Technology"
+  year: 2025
+  volume: 2
+  issue: 2
+  start: 230
+  end: 237
+  doi: "10.3126/injet.v2i2.78621"
+  authors:
+    - family-names: Mainali
+      given-names: Shyama
+    - family-names: Neupane
+      given-names: Pranav
+    - family-names: Regmi
+      given-names: Utsarga
+    - family-names: Chaudhari
+      given-names: Samrat
+    - family-names: Shrestha
+      given-names: Suman

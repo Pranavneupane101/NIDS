@@ -2,6 +2,8 @@
 
 Detects DoS and DDoS traffic in a Mininet testbed. A PCA + KNN model is trained on CICIDS2017 plus labelled Mininet traffic, then classifies flows captured live from the network.
 
+**Authors:** [Shyama Mainali](https://github.com/Shyama81) and [Pranav Neupane](https://github.com/Pranavneupane101)
+
 ![Dashboard](docs/dashboard_preview.png)
 
 ## Flow
@@ -79,3 +81,11 @@ Record more labelled traffic for training: `sudo python3 detector.py --switch br
 ## Data licence
 
 CICIDS2017 (Kaggle `dhoogla/cicids2017`) is CC BY-NC-SA 4.0. The KNN file stores transformed training rows, so treat `models/` as non-commercial.
+
+## Publication
+
+This project is based on the work published in:
+
+> S. Mainali, P. Neupane, U. Regmi, S. Chaudhari and S. Shrestha (2025). Network Intrusion Detection System using Machine Learning. *International Journal on Engineering Technology*, 2(2), 230-237. https://doi.org/10.3126/injet.v2i2.78621
+
+The results in this README come from the current code and may differ from those in the paper.
